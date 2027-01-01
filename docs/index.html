@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>龙虎榜历史查询（云端版）</title>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--ink:#1f2329;--muted:#6b7280;--line:#e5e7eb;--up:#d93025;--down:#0a8f3c;--accent:#1a56db;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.5}
+.wrap{max-width:1240px;margin:0 auto;padding:22px 18px 48px}
+h1{font-size:22px;margin:0 0 4px;font-weight:600}
+.sub{color:var(--muted);font-size:12px;margin-bottom:14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:14px}
+.bar button,.bar input[type=date],.bar input[type=text]{font:inherit;border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 10px;color:var(--ink)}
+.bar button{cursor:pointer}
+.bar button:hover{border-color:var(--accent);color:var(--accent)}
+.bar .grow{flex:1}
+.cards{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.card .k{color:var(--muted);font-size:12px}
+.card .v{font-size:19px;font-weight:600;margin-top:2px}
+.card .v small{font-size:12px;font-weight:400;color:var(--muted);margin-left:6px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;align-items:center}
+.tab{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 14px;font-size:13px;cursor:pointer;color:var(--ink)}
+.tab.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child,th:nth-child(2),td:nth-child(2),th:last-child,td:last-child{text-align:left}
+th{position:sticky;top:0;background:#fafafa;font-weight:500;color:var(--muted);cursor:pointer;user-select:none;z-index:2}
+th:hover{color:var(--ink)}
+tr.row:hover td{background:#f1f5ff}
+tr.row{cursor:pointer}
+.up{color:var(--up)}.down{color:var(--down)}.mono{font-variant-numeric:tabular-nums}
+.reason{max-width:320px;white-space:normal;color:var(--muted);font-size:12px;line-height:1.45}
+.badge{display:inline-block;background:#eef2ff;color:#3730a3;border-radius:4px;padding:0 5px;font-size:11px;margin-left:4px}
+.foot{margin-top:14px;color:var(--muted);font-size:12px;line-height:1.75}
+.detail{margin-top:12px}
+.detail h3{margin:0 0 8px;font-size:15px}
+.detail .close{float:right;cursor:pointer;color:var(--muted);font-size:12px;border:1px solid var(--line);border-radius:6px;padding:2px 8px;background:#fff}
+.hint{color:var(--muted);font-size:12px;margin:6px 0}
+.empty{padding:26px;text-align:center;color:var(--muted)}
+.tag{display:inline-block;border-radius:4px;padding:0 6px;font-size:12px;margin-right:6px}
+.tag.buy{background:#fde8e8;color:var(--up)}
+.tag.sell{background:#e6f4ea;color:var(--down)}
+.err{background:#fff4f4;border:1px solid #f5c2c2;color:#a61b1b;border-radius:10px;padding:12px 14px;margin-bottom:12px}
+@media(max-width:900px){.cards{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>龙虎榜历史查询 <span style="font-size:12px;font-weight:400;color:var(--muted)">云端版 · GitHub Pages</span></h1>
+  <div class="sub" id="sub">加载中…</div>
+  <div id="err"></div>
+
+  <div class="bar">
+    <button id="prev" title="上一交易日">◀ 上一日</button>
+    <input type="date" id="datepick">
+    <button id="next" title="下一交易日">下一日 ▶</button>
+    <button id="latest">最近交易日</button>
+    <span class="grow"></span>
+    <input type="text" id="q" placeholder="查个股上榜历史：6 位代码或名称" style="width:230px">
+    <button id="qbtn">查历史</button>
+  </div>
+
+  <div class="cards" id="cards"></div>
+  <div class="tabs" id="tabs"></div>
+  <div class="panel"><table id="tbl"><thead></thead><tbody></tbody></table></div>
+  <div class="detail panel" id="detail" style="display:none"></div>
+
+  <div class="panel" id="histPanel" style="display:none;margin-top:12px">
+    <div style="padding:12px 14px 0"><b id="histTitle"></b><div class="hint" id="histHint"></div></div>
+    <table id="histTbl"><thead></thead><tbody></tbody></table>
+  </div>
+
+  <div class="foot">
+    数据来源：东方财富 datacenter 公开接口（RPT_DAILYBILLBOARD_DETAILS / RPT_ORGANIZATION_TRADE_DETAILS / 买卖席位明细，收盘后发布）。每个交易日北京时间 18:30 由 GitHub Actions 自动抓取并发布，完全独立于个人电脑。<br>
+    口径：净额＝龙虎榜买入额−卖出额；占成交额＝净额÷当日成交额；买一集中度＝第一大买入席位÷买榜席位合计（历史早期数据为大额席位口径，仅最新交易日起为全量明细）。<br>
+    判读口径：机构净买入为观察项（历史统计次日胜率不足五成，不作为买入信号）；机构净卖出为更可靠的风险提示。点击表头排序，点击某一行查看该股当日席位明细。<br>
+    免责声明：本页内容基于公开数据和量化分析，仅供参考，不构成投资建议。市场有风险，投资需谨慎。任何投资决策应结合个人风险承受能力、资金状况和投资目标独立判断，必要时咨询持牌专业机构。过往表现不预示未来收益。
+  </div>
+</div>
+
+<script>
+'use strict';
+const S = { idx: [], cur: -1, day: null, tab: 0, sortKey: null, sortDir: -1, detailCode: null, hist: null };
+const $ = id => document.getElementById(id);
+const num = v => (v === null || v === undefined) ? NaN : +v;
+const fmtW = v => { v = num(v); if (isNaN(v)) return '—'; const s = (v / 1e4); return (Math.abs(s) >= 10000 ? (s / 1e4).toFixed(2) + '亿' : s.toLocaleString('zh-CN', { maximumFractionDigits: 0 }) + '万'); };
+const fmtYi = v => { v = num(v); return (v >= 0 ? '+' : '') + (v / 1e8).toFixed(2) + ' 亿'; };
+const pct = (v, d = 1) => { v = num(v); return isNaN(v) ? '—' : (v >= 0 ? '+' : '') + v.toFixed(d) + '%'; };
+const cls = v => { v = num(v); return v > 0 ? 'up' : (v < 0 ? 'down' : ''); };
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+const COLS_STOCK = [
+  { k: 'code', t: '代码' }, { k: 'name', t: '名称' },
+  { k: 'chg', t: '涨跌幅', f: v => pct(v, 2), c: 'chg' },
+  { k: 'close', t: '收盘', f: v => num(v).toFixed(2) },
+  { k: 'net', t: '净买额', f: fmtW, c: 'net' },
+  { k: 'ratio', t: '占成交额', f: v => num(v).toFixed(1) + '%' },
+  { k: 'conc', t: '买一集中度', f: v => num(v) > 0 ? num(v).toFixed(0) + '%' : '—' },
+  { k: 'turnover', t: '换手率', f: v => num(v).toFixed(1) + '%' },
+  { k: 'inst_net', t: '机构净额', f: (v, r) => r.has_inst ? fmtW(v) : '—', c: 'inst_net' },
+  { k: 'reasons', t: '上榜原因', f: v => '<span class="reason">' + esc(v) + '</span>' }
+];
+const COLS_INST = [
+  { k: 'code', t: '代码' }, { k: 'name', t: '名称' },
+  { k: 'chg', t: '涨跌幅', f: v => pct(v, 2), c: 'chg' },
+  { k: 'net', t: '机构净额', f: fmtW, c: 'net' },
+  { k: 'buy', t: '机构买', f: fmtW }, { k: 'sell', t: '机构卖', f: fmtW },
+  { k: 'ratio', t: '占成交额', f: v => isNaN(num(v)) ? '—' : pct(v, 1) }
+];
+const COLS_MULTI = [
+  { k: 'seat', t: '席位' },
+  { k: 'stocks', t: '涉及个股（单只 ≥3000 万）' },
+  { k: 'total', t: '合计买入', f: fmtW }
+];
+function TABS() {
+  const d = S.day;
+  return [
+    { name: '净买入榜', cols: COLS_STOCK, rows: () => d.stocks.slice().sort((a, b) => b.net - a.net) },
+    { name: '净卖出榜', cols: COLS_STOCK, rows: () => d.stocks.slice().sort((a, b) => a.net - b.net) },
+    { name: '机构净买', cols: COLS_INST, rows: () => d.inst.slice().sort((a, b) => b.net - a.net) },
+    { name: '机构净卖', cols: COLS_INST, rows: () => d.inst.slice().sort((a, b) => a.net - b.net) },
+    { name: '买一集中度≥50%', cols: COLS_STOCK, rows: () => d.stocks.filter(s => s.conc >= 50).sort((a, b) => b.conc - a.conc) },
+    { name: '全部上榜', cols: COLS_STOCK, rows: () => d.stocks.slice() },
+    { name: '同席多股', cols: COLS_MULTI, rows: () => (d.multi || []).slice(), raw: true }
+  ];
+}
+
+function loadScript(src) {
+  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('加载失败 ' + src)); document.head.appendChild(s); });
+}
+function jsonp(name) { window.__lhbCb = window.__lhbCb || {}; return new Promise((res, rej) => { window.__lhbCb[name] = res; setTimeout(() => rej(new Error('超时')), 8000); }); }
+
+async function loadIndex() {
+  try {
+    const r = await fetch('data/index.json', { cache: 'no-cache' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return await r.json();
+  } catch (e) {
+    // 兜底：用可执行 JS 包装（data/index.js 不存在时直接报错）
+    throw new Error('读取 data/index.json 失败：' + e.message);
+  }
+}
+async function loadDay(d) {
+  const r = await fetch('data/d' + d + '.json', { cache: 'no-cache' });
+  if (!r.ok) throw new Error('该日数据文件不存在（HTTP ' + r.status + '）');
+  return await r.json();
+}
+
+async function showDate(d) {
+  const pos = S.idx.findIndex(x => x.d === d);
+  if (pos < 0) { $('err').innerHTML = '<div class="err">没有 ' + esc(d) + ' 的龙虎榜数据（非交易日或尚未发布）。已有数据范围：' + S.idx[0].d + ' ~ ' + S.idx[S.idx.length - 1].d + '</div>'; return; }
+  $('err').innerHTML = '';
+  S.cur = pos;
+  try { S.day = await loadDay(d); } catch (e) { $('err').innerHTML = '<div class="err">' + esc(e.message) + '</div>'; return; }
+  $('datepick').value = d;
+  S.tab = S.tab < 7 ? S.tab : 0; S.sortKey = null; S.detailCode = null; $('detail').style.display = 'none';
+  renderHead(); render();
+}
+
+function renderHead() {
+  const d = S.day, st = d.stocks, ins = d.inst || [];
+  const nb = st.filter(s => s.net > 0).length;
+  const net = st.reduce((a, s) => a + s.net, 0);
+  const inet = ins.reduce((a, i) => a + i.net, 0);
+  $('sub').textContent = '数据日期 ' + d.date + ' · 共 ' + S.idx.length + ' 个交易日（' + S.idx[0].d + ' ~ ' + S.idx[S.idx.length - 1].d + '）· 收盘后发布';
+  const cards = [
+    ['上榜个股', st.length + ' 只', ''],
+    ['净买 / 净卖', nb + ' / ' + (st.length - nb), '只'],
+    ['上榜净额合计', fmtYi(net), ''],
+    ['含机构专用席位', ins.length + ' 只', ''],
+    ['机构合计净额', fmtYi(inet), '']
+  ];
+  $('cards').innerHTML = cards.map(c => '<div class="card"><div class="k">' + c[0] + '</div><div class="v">' + c[1] + '<small>' + c[2] + '</small></div></div>').join('');
+  const tabs = TABS();
+  $('tabs').innerHTML = tabs.map((t, i) => '<button class="tab' + (i === S.tab ? ' on' : '') + '" data-i="' + i + '">' + t.name + '</button>').join('')
+    + (d.date > '2026-12-31' ? '' : '<span class="hint" style="margin:0 0 0 6px">历史早期数据：买一集中度与机构买卖明细缺失处显示 —</span>');
+  document.querySelectorAll('.tab').forEach(b => b.onclick = () => { S.tab = +b.dataset.i; S.sortKey = null; renderHead(); render(); });
+}
+
+function render() {
+  const tabs = TABS(), tab = tabs[S.tab];
+  if (!tab) return;
+  const cols = tab.cols;
+  let rows = tab.rows();
+  if (S.sortKey && cols.some(c => c.k === S.sortKey)) {
+    rows = rows.slice().sort((a, b) => {
+      let x = a[S.sortKey], y = b[S.sortKey];
+      if (typeof x === 'string' || typeof y === 'string') { x = String(x); y = String(y); }
+      if (x < y) return -S.sortDir; if (x > y) return S.sortDir; return 0;
+    });
+  }
+  const head = '<tr>' + cols.map(c => '<th data-k="' + c.k + '">' + c.t + (S.sortKey === c.k ? (S.sortDir > 0 ? ' ▲' : ' ▼') : '') + '</th>').join('') + '</tr>';
+  let body;
+  if (!rows.length) body = '<tr><td colspan="' + cols.length + '" class="empty">该分类当日无数据</td></tr>';
+  else body = rows.map(r => '<tr class="' + (tab.raw ? '' : 'row') + '" data-code="' + (r.code || '') + '">' + cols.map(c => {
+    const v = r[c.k];
+    if (c.k === 'stocks') return '<td style="white-space:normal">' + v.map(x => '<div>' + esc(x.code) + ' ' + esc(x.name) + ' ' + fmtW(x.buy) + '</div>').join('') + '</td>';
+    if (c.k === 'seat') return '<td style="white-space:normal">' + esc(v) + '</td>';
+    let txt = c.f ? c.f(v, r) : esc(v);
+    let cl = c.c ? 'mono ' + cls(r[c.c]) : (c.k === 'code' ? 'mono' : '');
+    return '<td class="' + cl.trim() + '">' + txt + '</td>';
+  }).join('') + '</tr>').join('');
+  const tbl = $('tbl'); tbl.tHead.innerHTML = head; tbl.tBodies[0].innerHTML = body;
+  tbl.querySelectorAll('th').forEach(th => th.onclick = () => {
+    const k = th.dataset.k;
+    if (S.sortKey === k) S.sortDir = -S.sortDir; else { S.sortKey = k; S.sortDir = -1; }
+    render();
+  });
+  if (!tab.raw) tbl.querySelectorAll('tr.row').forEach(tr => tr.onclick = () => showDetail(tr.dataset.code));
+  $('detail').style.display = S.detailCode ? '' : 'none';
+}
+
+function showDetail(code) {
+  if (!code) return;
+  S.detailCode = code;
+  const d = S.day, s = d.stocks.find(x => x.code === code);
+  if (!s) return;
+  const seats = (d.seats || []).filter(x => x.code === code);
+  const buys = seats.filter(x => x.side === '买').sort((a, b) => b.buy - a.buy);
+  const sells = seats.filter(x => x.side === '卖').sort((a, b) => b.sell - a.sell);
+  const row = (x, side) => '<tr><td>' + esc(x.seat) + '</td><td>' + fmtW(x.buy) + '</td><td>' + fmtW(x.sell) + '</td><td class="mono ' + cls(x.net) + '">' + fmtW(x.net) + '</td></tr>';
+  const t = (arr, side, label) => !arr.length ? '' : '<h3 style="font-size:14px;margin:10px 0 4px">' + label + '（' + arr.length + '）</h3><table><thead><tr><th>席位</th><th>买入额</th><th>卖出额</th><th>净额</th></tr></thead><tbody>' + arr.map(x => row(x, side)).join('') + '</tbody></table>';
+  const p = [];
+  p.push('<span class="close" onclick="S.detailCode=null;document.getElementById(\'detail\').style.display=\'none\'">收起</span>');
+  p.push('<h3>' + esc(s.code) + ' ' + esc(s.name) + ' · ' + d.date + ' · 席位明细</h3>');
+  p.push('<div class="hint">收盘 ' + num(s.close).toFixed(2) + ' ｜ 涨跌 <span class="' + cls(s.chg) + '">' + pct(s.chg, 2) + '</span> ｜ 净买额 <span class="' + cls(s.net) + '">' + fmtW(s.net) + '</span> ｜ 占成交额 ' + num(s.ratio).toFixed(1) + '% ｜ 买一集中度 ' + (s.conc > 0 ? num(s.conc).toFixed(0) + '%' : '—') + (s.has_inst ? ' ｜ 机构净额 <span class="' + cls(s.inst_net) + '">' + fmtW(s.inst_net) + '</span>' : '') + '<br>上榜原因：' + esc(s.reasons) + '</div>');
+  if (!seats.length) p.push('<div class="empty">该股当日无席位明细数据</div>');
+  p.push(t(buys, '买', '买入席位（买榜前 5）'));
+  p.push(t(sells, '卖', '卖出席位（卖榜前 5）'));
+  const el = $('detail'); el.innerHTML = p.join(''); el.style.display = '';
+  el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+async function ensureHist() {
+  if (S.hist) return S.hist;
+  const r = await fetch('data/hist.json', { cache: 'no-cache' });
+  if (!r.ok) throw new Error('hist.json 加载失败 HTTP ' + r.status);
+  S.hist = await r.json();
+  return S.hist;
+}
+async function doSearch() {
+  const q = $('q').value.trim();
+  if (!q) return;
+  $('histPanel').style.display = '';
+  $('histTitle').textContent = '查询：' + q;
+  $('histHint').textContent = '加载个股历史数据…';
+  $('histTbl').tBodies[0].innerHTML = ''; $('histTbl').tHead.innerHTML = '';
+  let hist;
+  try { hist = await ensureHist(); } catch (e) { $('histHint').textContent = e.message; return; }
+  const codes = Object.keys(hist);
+  let hit = [];
+  if (/^\d{6}$/.test(q)) { if (hist[q]) hit = [q]; }
+  else { hit = codes.filter(c => hist[c].some(r => (r[1] || '').indexOf(q) >= 0)); }
+  if (!hit.length) { $('histHint').textContent = '没有找到匹配的个股（可输入 6 位代码或名称关键字，如 紫光 或 000938）。'; return; }
+  hit.sort((a, b) => hist[b].length - hist[a].length);
+  const rows = [];
+  hit.slice(0, 30).forEach(c => hist[c].slice().reverse().forEach((r, i) => rows.push({ code: c, name: r[1], d: r[0], chg: r[2], net: r[3], first: i === 0 })));
+  // 每个代码最新一条可点击跳转；按日期倒序
+  const flat = [];
+  hit.slice(0, 30).forEach(c => hist[c].forEach(r => flat.push({ code: c, name: r[1], d: r[0], chg: r[2], net: r[3] })));
+  flat.sort((a, b) => a.d < b.d ? 1 : -1);
+  $('histHint').textContent = '命中 ' + hit.length + ' 只，共 ' + flat.length + ' 条上榜记录（最多列 30 只；按日期倒序，点某行跳转到该日榜单）';
+  $('histTbl').tHead.innerHTML = '<tr><th>日期</th><th>代码</th><th>名称</th><th>涨跌幅</th><th>净买额</th></tr>';
+  $('histTbl').tBodies[0].innerHTML = flat.map(x => '<tr class="row" data-d="' + x.d + '"><td class="mono">' + x.d + '</td><td class="mono">' + x.code + '</td><td>' + esc(x.name) + '</td><td class="mono ' + cls(x.chg) + '">' + pct(x.chg, 2) + '</td><td class="mono ' + cls(x.net) + '">' + fmtW(x.net) + '</td></tr>').join('');
+  $('histTbl').querySelectorAll('tr.row').forEach(tr => tr.onclick = () => { showDate(tr.dataset.d); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+}
+
+async function boot() {
+  try { S.idx = await loadIndex(); } catch (e) { $('sub').textContent = '加载失败'; $('err').innerHTML = '<div class="err">' + esc(e.message) + '</div>'; return; }
+  if (!S.idx.length) { $('sub').textContent = '暂无数据'; return; }
+  $('datepick').min = S.idx[0].d; $('datepick').max = S.idx[S.idx.length - 1].d;
+  $('prev').onclick = () => { if (S.cur > 0) showDate(S.idx[S.cur - 1].d); };
+  $('next').onclick = () => { if (S.cur < S.idx.length - 1) showDate(S.idx[S.cur + 1].d); };
+  $('latest').onclick = () => showDate(S.idx[S.idx.length - 1].d);
+  $('datepick').onchange = () => { const v = $('datepick').value; if (v) showDate(v); };
+  $('qbtn').onclick = doSearch;
+  $('q').onkeydown = e => { if (e.key === 'Enter') doSearch(); };
+  await showDate(S.idx[S.idx.length - 1].d);
+}
+boot();
+</script>
+</body>
+</html>

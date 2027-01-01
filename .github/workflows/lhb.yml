@@ -1,0 +1,68 @@
+name: lhb-daily
+
+on:
+  schedule:
+    # UTC 10:30 = 北京时间 18:30，周一至周五（抓当日收盘后的龙虎榜）
+    - cron: "30 10 * * 1-5"
+    # UTC 01:00 周六 = 北京时间 09:00 周六（兜底：周五晚若没抓到，此时数据已发布）
+    - cron: "0 1 * * 6"
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "日期 YYYY-MM-DD（留空 = 北京时间今天）"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: lhb-pages
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 抓取东财龙虎榜并更新站点数据
+        run: python fetch_lhb.py --date "${{ inputs.date }}" --wait 480
+
+      - name: 提交数据变更
+        run: |
+          git config user.name "lhb-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data
+          if git diff --cached --quiet; then
+            echo "无数据变更（非交易日/已存在）"
+          else
+            git commit -m "data: 龙虎榜自动更新 $(TZ=Asia/Shanghai date +%F)"
+            git push
+          fi
+
+  deploy:
+    needs: fetch
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+      - id: deployment
+        uses: actions/deploy-pages@v4
