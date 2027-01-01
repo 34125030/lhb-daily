@@ -40,7 +40,7 @@ jobs:
           python-version: "3.12"
 
       - name: 抓取东财龙虎榜并更新站点数据
-        run: python fetch_lhb.py --date "${{ inputs.date }}" --wait 480
+        run: python fetch_lhb.py --date "${{ inputs.date }}" --wait 120
 
       - name: 提交数据变更
         run: |
