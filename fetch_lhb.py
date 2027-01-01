@@ -234,7 +234,13 @@ def main():
     ap.add_argument("--date", default="")
     ap.add_argument("--wait", type=int, default=0)
     a = ap.parse_args()
-    date = a.date.strip() or dt.datetime.now(BJ).strftime("%Y-%m-%d")
+    explicit = bool(a.date.strip())
+    if explicit:
+        date = a.date.strip()
+    else:
+        today = dt.datetime.now(BJ).date()
+        # 周末默认补上一个交易日（周五）：周六 09:00 兜底触发时抓周五的数据
+        date = (today - dt.timedelta(days=today.weekday() - 4)).isoformat() if today.weekday() >= 5 else today.isoformat()
 
     try:
         stocks = fetch(R_STOCK, date)
