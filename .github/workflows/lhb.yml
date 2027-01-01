@@ -6,6 +6,13 @@ on:
     - cron: "30 10 * * 1-5"
     # UTC 01:00 周六 = 北京时间 09:00 周六（兜底：周五晚若没抓到，此时数据已发布）
     - cron: "0 1 * * 6"
+  push:
+    branches: [main]
+    paths:
+      - "fetch_lhb.py"
+      - "docs/index.html"
+      - ".github/workflows/lhb.yml"
+      - "README.md"
   workflow_dispatch:
     inputs:
       date:
